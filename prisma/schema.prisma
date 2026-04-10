@@ -6,3 +6,366 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum WorkspaceMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum MeetingProvider {
+  GOOGLE_MEET
+  ZOOM
+  TEAMS
+  UNKNOWN
+}
+
+enum MeetingStatus {
+  REGISTERED
+  BOT_SCHEDULED
+  BOT_JOINING
+  RECORDING
+  AWAITING_ARTIFACTS
+  DISCOVERING_ARTIFACTS
+  SELECTING_SOURCE
+  TRANSCRIBING
+  SUMMARIZING
+  READY
+  FAILED
+}
+
+enum ArtifactSourceStrategy {
+  GOOGLE_PREFERRED_WITH_BOT_FALLBACK
+}
+
+enum BotSessionStatus {
+  SCHEDULED
+  LAUNCHING
+  JOINING
+  WAITING_ROOM
+  RECORDING
+  UPLOADING
+  COMPLETED
+  FAILED
+}
+
+enum ArtifactType {
+  RECORDING
+  TRANSCRIPT
+  CAPTIONS
+  CHAT
+}
+
+enum ArtifactSource {
+  BOT_RECORDED
+  PROVIDER_NATIVE
+  GENERATED
+}
+
+enum ArtifactStatus {
+  PENDING
+  AVAILABLE
+  FAILED
+  DELETED
+}
+
+enum ProviderArtifactCheckStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum TranscriptionProvider {
+  GOOGLE_STT
+}
+
+enum TranscriptionJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum TranscriptSourceType {
+  NATIVE
+  GOOGLE_STT
+}
+
+enum WebhookEndpointStatus {
+  ACTIVE
+  PAUSED
+  DISABLED
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  FAILED
+  DEAD_LETTER
+}
+
+model Workspace {
+  id                  String            @id @default(uuid()) @db.Uuid
+  externalWorkspaceId String            @map("external_workspace_id")
+  name                String            @db.VarChar(255)
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+  members             WorkspaceMember[]
+  meetings            Meeting[]
+  webhookEndpoints    WebhookEndpoint[]
+
+  @@unique([externalWorkspaceId], map: "workspaces_external_workspace_id_key")
+  @@map("workspaces")
+}
+
+model WorkspaceMember {
+  id             String              @id @default(uuid()) @db.Uuid
+  workspaceId    String              @map("workspace_id") @db.Uuid
+  externalUserId String              @map("external_user_id")
+  email          String              @db.VarChar(255)
+  role           WorkspaceMemberRole
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+  workspace      Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, externalUserId], map: "workspace_members_workspace_id_external_user_id_key")
+  @@index([workspaceId], map: "workspace_members_workspace_id_idx")
+  @@index([email], map: "workspace_members_email_idx")
+  @@map("workspace_members")
+}
+
+model Meeting {
+  id                         String                  @id @default(uuid()) @db.Uuid
+  workspaceId                String                  @map("workspace_id") @db.Uuid
+  externalMeetingId          String                  @map("external_meeting_id")
+  provider                   MeetingProvider
+  title                      String                  @db.VarChar(255)
+  startsAt                   DateTime                @map("starts_at")
+  endsAt                     DateTime                @map("ends_at")
+  status                     MeetingStatus           @default(REGISTERED)
+  botEnabled                 Boolean                 @default(false) @map("bot_enabled")
+  botJoinUrl                 String?                 @map("bot_join_url")
+  artifactSourceStrategy     ArtifactSourceStrategy  @default(GOOGLE_PREFERRED_WITH_BOT_FALLBACK) @map("artifact_source_strategy")
+  organizerJson              Json                    @map("organizer_json")
+  attendeesJson              Json                    @map("attendees_json")
+  metadataJson               Json?                   @map("metadata_json")
+  selectedSourceType         String?                 @map("selected_source_type")
+  selectedSourceReason       String?                 @map("selected_source_reason")
+  registrationIdempotencyKey String?                 @map("registration_idempotency_key")
+  createdAt                  DateTime                @default(now()) @map("created_at")
+  updatedAt                  DateTime                @updatedAt @map("updated_at")
+  workspace                  Workspace               @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  providerMeetings           ProviderMeeting[]
+  botSessions                BotSession[]
+  artifacts                  Artifact[]
+  providerArtifactChecks     ProviderArtifactCheck[]
+  transcriptionJobs          TranscriptionJob[]
+  transcripts                Transcript[]
+  summaries                  Summary[]
+  webhookDeliveries          WebhookDelivery[]
+
+  @@unique([workspaceId, externalMeetingId], map: "meetings_workspace_id_external_meeting_id_key")
+  @@unique([workspaceId, registrationIdempotencyKey], map: "meetings_workspace_id_registration_idempotency_key")
+  @@index([workspaceId], map: "meetings_workspace_id_idx")
+  @@index([status], map: "meetings_status_idx")
+  @@index([startsAt], map: "meetings_starts_at_idx")
+  @@map("meetings")
+}
+
+model ProviderMeeting {
+  id                   String          @id @default(uuid()) @db.Uuid
+  meetingId            String          @map("meeting_id") @db.Uuid
+  provider             MeetingProvider
+  providerEventId      String?         @map("provider_event_id")
+  providerConferenceId String?         @map("provider_conference_id")
+  providerRecordingId  String?         @map("provider_recording_id")
+  providerTranscriptId String?         @map("provider_transcript_id")
+  rawMetadataJson      Json?           @map("raw_metadata_json")
+  createdAt            DateTime        @default(now()) @map("created_at")
+  updatedAt            DateTime        @updatedAt @map("updated_at")
+  meeting              Meeting         @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerEventId], map: "provider_meetings_provider_provider_event_id_key")
+  @@unique([provider, providerConferenceId], map: "provider_meetings_provider_provider_conference_id_key")
+  @@index([meetingId], map: "provider_meetings_meeting_id_idx")
+  @@index([providerEventId], map: "provider_meetings_provider_event_id_idx")
+  @@index([providerConferenceId], map: "provider_meetings_provider_conference_id_idx")
+  @@map("provider_meetings")
+}
+
+model BotSession {
+  id                  String            @id @default(uuid()) @db.Uuid
+  meetingId           String            @map("meeting_id") @db.Uuid
+  provider            MeetingProvider
+  joinUrl             String            @map("join_url")
+  status              BotSessionStatus  @default(SCHEDULED)
+  scheduledJoinAt     DateTime          @map("scheduled_join_at")
+  joinedAt            DateTime?         @map("joined_at")
+  leftAt              DateTime?         @map("left_at")
+  recordingStartedAt  DateTime?         @map("recording_started_at")
+  recordingFinishedAt DateTime?         @map("recording_finished_at")
+  uploadCompletedAt   DateTime?         @map("upload_completed_at")
+  failureReason       String?           @map("failure_reason")
+  runnerInstanceId    String?           @map("runner_instance_id")
+  createdAt           DateTime          @default(now()) @map("created_at")
+  updatedAt           DateTime          @updatedAt @map("updated_at")
+  meeting             Meeting           @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  events              BotSessionEvent[]
+
+  @@index([meetingId], map: "bot_sessions_meeting_id_idx")
+  @@index([status], map: "bot_sessions_status_idx")
+  @@index([scheduledJoinAt], map: "bot_sessions_scheduled_join_at_idx")
+  @@map("bot_sessions")
+}
+
+model BotSessionEvent {
+  id           String     @id @default(uuid()) @db.Uuid
+  botSessionId String     @map("bot_session_id") @db.Uuid
+  eventType    String     @map("event_type")
+  payloadJson  Json?      @map("payload_json")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  botSession   BotSession @relation(fields: [botSessionId], references: [id], onDelete: Cascade)
+
+  @@index([botSessionId], map: "bot_session_events_bot_session_id_idx")
+  @@index([eventType], map: "bot_session_events_event_type_idx")
+  @@map("bot_session_events")
+}
+
+model Artifact {
+  id                String             @id @default(uuid()) @db.Uuid
+  meetingId         String             @map("meeting_id") @db.Uuid
+  type              ArtifactType
+  source            ArtifactSource
+  storageBucket     String?            @map("storage_bucket")
+  storageKey        String?            @map("storage_key")
+  mimeType          String?            @map("mime_type")
+  status            ArtifactStatus     @default(PENDING)
+  checksum          String?
+  durationMs        Int?               @map("duration_ms")
+  metadataJson      Json?              @map("metadata_json")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+  meeting           Meeting            @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  transcriptionJobs TranscriptionJob[]
+  transcripts       Transcript[]
+
+  @@index([meetingId], map: "artifacts_meeting_id_idx")
+  @@index([type], map: "artifacts_type_idx")
+  @@index([source], map: "artifacts_source_idx")
+  @@index([storageBucket, storageKey], map: "artifacts_storage_bucket_storage_key_idx")
+  @@map("artifacts")
+}
+
+model ProviderArtifactCheck {
+  id                    String                      @id @default(uuid()) @db.Uuid
+  meetingId             String                      @map("meeting_id") @db.Uuid
+  status                ProviderArtifactCheckStatus @default(PENDING)
+  nativeTranscriptFound Boolean                     @default(false) @map("native_transcript_found")
+  nativeRecordingFound  Boolean                     @default(false) @map("native_recording_found")
+  checkedAt             DateTime?                   @map("checked_at")
+  detailsJson           Json?                       @map("details_json")
+  createdAt             DateTime                    @default(now()) @map("created_at")
+  updatedAt             DateTime                    @updatedAt @map("updated_at")
+  meeting               Meeting                     @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId], map: "provider_artifact_checks_meeting_id_idx")
+  @@index([status], map: "provider_artifact_checks_status_idx")
+  @@map("provider_artifact_checks")
+}
+
+model TranscriptionJob {
+  id            String                 @id @default(uuid()) @db.Uuid
+  meetingId     String                 @map("meeting_id") @db.Uuid
+  artifactId    String                 @map("artifact_id") @db.Uuid
+  provider      TranscriptionProvider
+  providerJobId String?                @map("provider_job_id")
+  status        TranscriptionJobStatus @default(QUEUED)
+  attemptCount  Int                    @default(0) @map("attempt_count")
+  errorMessage  String?                @map("error_message")
+  createdAt     DateTime               @default(now()) @map("created_at")
+  updatedAt     DateTime               @updatedAt @map("updated_at")
+  meeting       Meeting                @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  artifact      Artifact               @relation(fields: [artifactId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId], map: "transcription_jobs_meeting_id_idx")
+  @@index([artifactId], map: "transcription_jobs_artifact_id_idx")
+  @@index([status], map: "transcription_jobs_status_idx")
+  @@map("transcription_jobs")
+}
+
+model Transcript {
+  id           String               @id @default(uuid()) @db.Uuid
+  meetingId    String               @map("meeting_id") @db.Uuid
+  artifactId   String?              @map("artifact_id") @db.Uuid
+  sourceType   TranscriptSourceType @map("source_type")
+  language     String?              @db.VarChar(32)
+  text         String
+  segmentsJson Json?                @map("segments_json")
+  speakersJson Json?                @map("speakers_json")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  updatedAt    DateTime             @updatedAt @map("updated_at")
+  meeting      Meeting              @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  artifact     Artifact?            @relation(fields: [artifactId], references: [id], onDelete: SetNull)
+
+  @@index([meetingId], map: "transcripts_meeting_id_idx")
+  @@index([artifactId], map: "transcripts_artifact_id_idx")
+  @@map("transcripts")
+}
+
+model Summary {
+  id                String   @id @default(uuid()) @db.Uuid
+  meetingId         String   @map("meeting_id") @db.Uuid
+  modelName         String   @map("model_name")
+  summaryText       String   @map("summary_text")
+  bulletsJson       Json?    @map("bullets_json")
+  decisionsJson     Json?    @map("decisions_json")
+  actionItemsJson   Json?    @map("action_items_json")
+  followupEmailJson Json?    @map("followup_email_json")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  meeting           Meeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId], map: "summaries_meeting_id_idx")
+  @@map("summaries")
+}
+
+model WebhookEndpoint {
+  id            String                @id @default(uuid()) @db.Uuid
+  workspaceId   String                @map("workspace_id") @db.Uuid
+  targetSystem  String                @map("target_system")
+  url           String
+  signingSecret String                @map("signing_secret")
+  status        WebhookEndpointStatus @default(ACTIVE)
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+  workspace     Workspace             @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deliveries    WebhookDelivery[]
+
+  @@index([workspaceId], map: "webhook_endpoints_workspace_id_idx")
+  @@index([targetSystem], map: "webhook_endpoints_target_system_idx")
+  @@map("webhook_endpoints")
+}
+
+model WebhookDelivery {
+  id                String                @id @default(uuid()) @db.Uuid
+  meetingId         String                @map("meeting_id") @db.Uuid
+  webhookEndpointId String                @map("webhook_endpoint_id") @db.Uuid
+  eventType         String                @map("event_type")
+  payloadJson       Json                  @map("payload_json")
+  status            WebhookDeliveryStatus @default(PENDING)
+  attemptCount      Int                   @default(0) @map("attempt_count")
+  lastError         String?               @map("last_error")
+  idempotencyKey    String?               @map("idempotency_key")
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
+  meeting           Meeting               @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  webhookEndpoint   WebhookEndpoint       @relation(fields: [webhookEndpointId], references: [id], onDelete: Cascade)
+
+  @@unique([webhookEndpointId, idempotencyKey], map: "webhook_deliveries_webhook_endpoint_id_idempotency_key")
+  @@index([meetingId], map: "webhook_deliveries_meeting_id_idx")
+  @@index([webhookEndpointId], map: "webhook_deliveries_webhook_endpoint_id_idx")
+  @@index([status], map: "webhook_deliveries_status_idx")
+  @@map("webhook_deliveries")
+}

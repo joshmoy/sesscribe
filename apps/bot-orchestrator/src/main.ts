@@ -7,7 +7,10 @@ async function bootstrap() {
   const logger = app.get(AppLogger);
   app.useLogger(logger);
   app.enableShutdownHooks();
-  const port = parseInt(process.env.PORT_BOT_ORCHESTRATOR ?? "4002", 10);
+  const port = parseInt(
+    process.env.PORT ?? process.env.PORT_BOT_ORCHESTRATOR ?? "4002",
+    10,
+  );
   await app.listen(port);
   logger.log(`sesscribe-bot-orchestrator listening on port ${port}`, "Bootstrap");
 }

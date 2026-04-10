@@ -7,7 +7,7 @@ async function bootstrap() {
   const logger = app.get(AppLogger);
   app.useLogger(logger);
   app.enableShutdownHooks();
-  const port = parseInt(process.env.PORT_WORKER ?? "4001", 10);
+  const port = parseInt(process.env.PORT ?? process.env.PORT_WORKER ?? "4001", 10);
   await app.listen(port);
   logger.log(`sesscribe-worker listening on port ${port}`, "Bootstrap");
 }
