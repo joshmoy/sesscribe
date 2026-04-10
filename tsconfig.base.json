@@ -1,0 +1,45 @@
+{
+  "compilerOptions": {
+    "module": "commonjs",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2022",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "paths": {
+      "@sesscribe/common": [
+        "libs/common/src"
+      ],
+      "@sesscribe/config": [
+        "libs/config/src"
+      ],
+      "@sesscribe/database": [
+        "libs/database/src"
+      ],
+      "@sesscribe/domain": [
+        "libs/domain/src"
+      ],
+      "@sesscribe/integrations": [
+        "libs/integrations/src"
+      ],
+      "@sesscribe/queues": [
+        "libs/queues/src"
+      ],
+      "@sesscribe/auth": [
+        "libs/auth/src"
+      ],
+      "@sesscribe/logging": [
+        "libs/logging/src"
+      ]
+    }
+  }
+}

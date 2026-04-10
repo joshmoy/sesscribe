@@ -1,0 +1,14 @@
+node_modules
+dist
+.DS_Store
+.env
+.env.local
+coverage
+.turbo
+tmp
+*.log
+/.idea
+/.vscode
+/.nestjs-cli.json
+prisma/dev.db
+IMPLEMENTATION_CHECKLIST.md
