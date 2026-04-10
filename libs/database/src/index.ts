@@ -1,3 +1,2 @@
-export const databaseConfig = {
-  url: process.env.DATABASE_URL ?? "",
-};
+export * from "./database.module";
+export * from "./prisma.service";

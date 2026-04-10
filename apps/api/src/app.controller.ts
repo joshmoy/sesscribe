@@ -1,12 +1,14 @@
 import { Controller, Get } from "@nestjs/common";
+import { Public } from "@sesscribe/auth";
 
-@Controller()
+@Controller("v1")
 export class AppController {
-  @Get("health")
-  health() {
+  @Public()
+  @Get()
+  info() {
     return {
-      service: "sesscribe-api",
-      status: "ok",
+      name: "sesscribe-api",
+      status: "bootstrapped",
       timestamp: new Date().toISOString(),
     };
   }

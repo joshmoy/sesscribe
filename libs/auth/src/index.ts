@@ -1,1 +1,3 @@
-export const AUTH_SCHEME = "bearer";
+export * from "./auth.module";
+export * from "./public.decorator";
+export * from "./service-auth.guard";

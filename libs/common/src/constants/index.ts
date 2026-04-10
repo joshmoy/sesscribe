@@ -1,1 +1,1 @@
-export const APP_NAME = "sesscribe";
+export * from "./tokens";
