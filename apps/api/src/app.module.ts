@@ -4,6 +4,7 @@ import { AuthModule, ServiceAuthGuard } from "@sesscribe/auth";
 import { RequestContextMiddleware, SesscribeCommonModule } from "@sesscribe/common";
 import { AppConfigModule } from "@sesscribe/config";
 import { DatabaseModule } from "@sesscribe/database";
+import { DomainModule } from "@sesscribe/domain";
 import { HttpExceptionLoggingFilter, LoggingModule, RequestLoggingMiddleware } from "@sesscribe/logging";
 import { QueuesModule } from "@sesscribe/queues";
 import { AppController } from "./app.controller";
@@ -14,6 +15,7 @@ import { AppController } from "./app.controller";
     AuthModule,
     LoggingModule,
     DatabaseModule,
+    DomainModule,
     QueuesModule,
     SesscribeCommonModule.forRoot("sesscribe-api"),
   ],
