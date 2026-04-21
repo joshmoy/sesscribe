@@ -92,10 +92,12 @@ REDIS_URL=<from Railway Redis>
 SCHEDULER_SHARED_SECRET=<shared secret with scheduler>
 JWT_SECRET=<long random secret>
 OPENAI_API_KEY=<openai key>
-GOOGLE_APPLICATION_CREDENTIALS=<if using inline secret file strategy, see note below>
+GOOGLE_APPLICATION_CREDENTIALS=<leave blank on Railway; set automatically from GOOGLE_SERVICE_ACCOUNT_JSON at boot>
+GOOGLE_SERVICE_ACCOUNT_JSON=<paste the full service-account JSON key here>
 GOOGLE_CLIENT_ID=<google oauth client id>
 GOOGLE_CLIENT_SECRET=<google oauth client secret>
-GOOGLE_WEBHOOK_SECRET=<google webhook secret>
+GOOGLE_PUBSUB_AUDIENCE=<api base url, e.g. https://api.sesscribe.com>
+GOOGLE_PUBSUB_INVOKER_SA=<service account email configured as the Pub/Sub push auth identity>
 R2_ACCOUNT_ID=<cloudflare account id>
 R2_ACCESS_KEY_ID=<r2 key id>
 R2_SECRET_ACCESS_KEY=<r2 secret>
@@ -117,14 +119,27 @@ Later, we may want:
 
 ## Google credentials note
 
-For Railway, avoid assuming a local credentials file path.
+Railway can't ship a local credentials file, so set `GOOGLE_SERVICE_ACCOUNT_JSON` to the raw JSON content of the service-account key. At boot, `materializeGoogleCredentials()` from `@sesscribe/integrations` writes the JSON to a temp file and sets `GOOGLE_APPLICATION_CREDENTIALS` to that path, so any Google SDK picks it up via standard ADC lookup. Leave `GOOGLE_APPLICATION_CREDENTIALS` unset in Railway.
 
-Prefer one of these:
+Locally, the opposite is true: leave `GOOGLE_SERVICE_ACCOUNT_JSON` blank and point `GOOGLE_APPLICATION_CREDENTIALS` at the downloaded JSON file path. The helper is a no-op whenever `GOOGLE_APPLICATION_CREDENTIALS` is already set.
 
-1. Use service account JSON stored in an env var and materialize it at boot.
-2. Use OAuth credentials and token flows that do not depend on local file paths.
+The helper currently runs in `apps/api/src/main.ts` and `apps/worker/src/main.ts`. Add the call to other services if they grow server-to-server Google dependencies.
 
-If we go with option 1 later, we should add a small boot helper that writes the JSON to a temp file and sets `GOOGLE_APPLICATION_CREDENTIALS`.
+## Pub/Sub push authentication
+
+Sesscribe authenticates incoming Pub/Sub pushes via OIDC instead of a shared secret. Configure the push subscription in Google Cloud with:
+
+- Authentication: enabled
+- Service account: a dedicated invoker SA in the Sesscribe project (e.g. `pubsub-invoker@<project>.iam.gserviceaccount.com`)
+- Audience: the API base URL (e.g. `https://api.sesscribe.com`)
+
+The API verifies each push by:
+
+1. Validating the JWT in the `Authorization: Bearer` header against Google's public keys.
+2. Asserting the `aud` claim equals `GOOGLE_PUBSUB_AUDIENCE`.
+3. Asserting the `email` claim equals `GOOGLE_PUBSUB_INVOKER_SA`.
+
+No shared secret is needed, and tokens expire in ~1 hour, so nothing long-lived can leak from the receiver side.
 
 ## Suggested initial topology
 
