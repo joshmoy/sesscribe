@@ -1,8 +1,10 @@
 import { NestFactory } from "@nestjs/core";
+import { materializeGoogleCredentials } from "@sesscribe/integrations";
 import { AppLogger } from "@sesscribe/logging";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
+  materializeGoogleCredentials();
   const app = await NestFactory.create(AppModule);
   const logger = app.get(AppLogger);
   app.useLogger(logger);

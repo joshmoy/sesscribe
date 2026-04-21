@@ -8,6 +8,8 @@ import { DomainModule } from "@sesscribe/domain";
 import { HttpExceptionLoggingFilter, LoggingModule, RequestLoggingMiddleware } from "@sesscribe/logging";
 import { QueuesModule } from "@sesscribe/queues";
 import { AppController } from "./app.controller";
+import { IntegrationsModule } from "./integrations/integrations.module";
+import { SchedulerMeetingsModule } from "./meetings/scheduler-meetings.module";
 
 @Module({
   imports: [
@@ -18,6 +20,8 @@ import { AppController } from "./app.controller";
     DomainModule,
     QueuesModule,
     SesscribeCommonModule.forRoot("sesscribe-api"),
+    SchedulerMeetingsModule,
+    IntegrationsModule,
   ],
   controllers: [AppController],
   providers: [

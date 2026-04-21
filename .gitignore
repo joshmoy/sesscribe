@@ -8,7 +8,9 @@ coverage
 tmp
 *.log
 /.idea
-/.vscode
 /.nestjs-cli.json
 prisma/dev.db
 IMPLEMENTATION_CHECKLIST.md
+temp_auto_push.bat
+temp_interactive_push.bat
+.gitignore
